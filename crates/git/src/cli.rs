@@ -670,6 +670,35 @@ impl GitCli {
             .map(|_| ())
     }
 
+    /// Return up to `limit` one-line commit messages between `base` and `head` (exclusive of base).
+    /// Returns an empty Vec if the range is empty or if the command fails.
+    pub fn get_commit_log_between(
+        &self,
+        worktree_path: &Path,
+        base: &str,
+        head: &str,
+        limit: usize,
+    ) -> Vec<String> {
+        let limit_str = limit.to_string();
+        match self.git(
+            worktree_path,
+            [
+                "log",
+                "--oneline",
+                &format!("{base}..{head}"),
+                "-n",
+                &limit_str,
+            ],
+        ) {
+            Ok(out) => out
+                .lines()
+                .filter(|l| !l.trim().is_empty())
+                .map(|l| l.to_string())
+                .collect(),
+            Err(_) => vec![],
+        }
+    }
+
     pub fn abort_merge(&self, worktree_path: &Path) -> Result<(), GitCliError> {
         if !self.is_merge_in_progress(worktree_path)? {
             return Ok(());

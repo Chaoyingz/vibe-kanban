@@ -366,6 +366,15 @@
       "title": "合併變更",
       "description": "這將把您的變更合併到目標分支。確定要繼續嗎？"
     },
+    "mergeMessage": {
+      "title": "合併提交訊息",
+      "description": "輸入此次合併的提交訊息，或讓 AI 為您生成。",
+      "label": "提交訊息",
+      "placeholder": "feat(scope): 描述變更內容",
+      "generate": "AI 生成",
+      "generating": "生成中...",
+      "generateError": "生成訊息失敗"
+    },
     "createRepo": {
       "dialog": {
         "title": "建立新儲存庫",

@@ -21,6 +21,7 @@ import { ChangeTargetBranchDialog } from '@/shared/dialogs/command-bar/ChangeTar
 import RepoSelector from '@/shared/components/tasks/RepoSelector';
 import { BranchRebaseDialog } from '@/shared/dialogs/command-bar/BranchRebaseDialog';
 import { CreatePRDialog } from '@/shared/dialogs/command-bar/CreatePRDialog';
+import { MergeMessageDialog } from '@/shared/dialogs/command-bar/MergeMessageDialog';
 
 import { useTranslation } from 'react-i18next';
 import { useAttemptRepo } from '@/shared/hooks/useAttemptRepo';
@@ -167,8 +168,21 @@ function GitOperations({
   }, [mergeInfo.hasOpenPR, pushSuccess, pushing, t]);
 
   const handleMergeClick = async () => {
-    // Directly perform merge without checking branch status
-    await performMerge();
+    const repoId = getSelectedRepoId();
+    if (!repoId) return;
+
+    try {
+      const result = await MergeMessageDialog.show({
+        attemptId: selectedAttempt.id,
+        repoId,
+      });
+
+      if (result.action !== 'confirmed') return;
+
+      await performMerge(result.message);
+    } catch {
+      // User dismissed dialog
+    }
   };
 
   const handlePushClick = async () => {
@@ -184,13 +198,14 @@ function GitOperations({
     }
   };
 
-  const performMerge = async () => {
+  const performMerge = async (commitMessage?: string) => {
     try {
       setMerging(true);
       const repoId = getSelectedRepoId();
       if (!repoId) return;
       await git.actions.merge({
         repoId,
+        commitMessage,
       });
       setMergeSuccess(true);
       setTimeout(() => setMergeSuccess(false), 2000);

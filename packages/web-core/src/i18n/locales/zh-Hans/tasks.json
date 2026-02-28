@@ -366,6 +366,15 @@
       "title": "合并更改",
       "description": "这将把您的更改合并到目标分支。您确定要继续吗？"
     },
+    "mergeMessage": {
+      "title": "合并提交消息",
+      "description": "输入此次合并的提交消息，或让 AI 为您生成。",
+      "label": "提交消息",
+      "placeholder": "feat(scope): 描述变更内容",
+      "generate": "AI 生成",
+      "generating": "生成中...",
+      "generateError": "生成消息失败"
+    },
     "createRepo": {
       "dialog": {
         "title": "创建新仓库",

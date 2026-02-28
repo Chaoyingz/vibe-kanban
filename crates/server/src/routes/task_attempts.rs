@@ -40,7 +40,7 @@ use executors::{
     executors::{CodingAgent, ExecutorError},
     profile::{ExecutorConfigs, ExecutorProfileId},
 };
-use git::{ConflictOp, GitCliError, GitService, GitServiceError};
+use git::{ConflictOp, DiffTarget, GitCli, GitCliError, GitService, GitServiceError};
 use git2::BranchType;
 use serde::{Deserialize, Serialize};
 use services::services::{
@@ -347,6 +347,17 @@ async fn handle_workspaces_ws(
 #[derive(Debug, Deserialize, Serialize, TS)]
 pub struct MergeTaskAttemptRequest {
     pub repo_id: Uuid,
+    pub commit_message: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, TS)]
+pub struct GenerateMergeMessageRequest {
+    pub repo_id: Uuid,
+}
+
+#[derive(Debug, Deserialize, Serialize, TS)]
+pub struct GenerateMergeMessageResponse {
+    pub message: String,
 }
 
 #[derive(Debug, Deserialize, Serialize, TS)]
@@ -371,6 +382,162 @@ async fn resolve_vibe_kanban_identifier(
         return issue_id.to_string();
     }
     local_workspace_id.to_string()
+}
+
+#[axum::debug_handler]
+pub async fn generate_merge_message(
+    Extension(workspace): Extension<Workspace>,
+    State(deployment): State<DeploymentImpl>,
+    Json(request): Json<GenerateMergeMessageRequest>,
+) -> Result<ResponseJson<ApiResponse<GenerateMergeMessageResponse>>, ApiError> {
+    let pool = &deployment.db().pool;
+
+    let workspace_repo =
+        WorkspaceRepo::find_by_workspace_and_repo_id(pool, workspace.id, request.repo_id)
+            .await?
+            .ok_or(RepoError::NotFound)?;
+
+    let repo = Repo::find_by_id(pool, workspace_repo.repo_id)
+        .await?
+        .ok_or(RepoError::NotFound)?;
+
+    let api_key = std::env::var("ANTHROPIC_API_KEY")
+        .map_err(|_| ApiError::BadRequest("ANTHROPIC_API_KEY not set".to_string()))?;
+
+    let container_ref = deployment
+        .container()
+        .ensure_container_exists(&workspace)
+        .await?;
+    let workspace_path = Path::new(&container_ref);
+    let worktree_path = workspace_path.join(&repo.name);
+
+    // Collect commit log between target branch and task branch
+    let git_cli = GitCli::new();
+    let commit_log = git_cli.get_commit_log_between(
+        &worktree_path,
+        &workspace_repo.target_branch,
+        &workspace.branch,
+        20,
+    );
+
+    // Collect changed files list
+    let file_list: Vec<String> = {
+        let git = deployment.git().clone();
+        let repo_path_buf = repo.path.clone();
+        let task_branch = workspace.branch.clone();
+        let target_branch = workspace_repo.target_branch.clone();
+        tokio::task::spawn_blocking(move || {
+            git.get_diffs(
+                DiffTarget::Branch {
+                    repo_path: Path::new(&repo_path_buf),
+                    branch_name: &task_branch,
+                    base_branch: &target_branch,
+                },
+                None,
+            )
+            .unwrap_or_default()
+            .into_iter()
+            .map(|d| {
+                let symbol = match d.change {
+                    utils::diff::DiffChangeKind::Added => "+",
+                    utils::diff::DiffChangeKind::Deleted => "-",
+                    _ => "~",
+                };
+                format!("{symbol} {}", d.new_path.or(d.old_path).unwrap_or_default())
+            })
+            .collect()
+        })
+        .await
+        .unwrap_or_default()
+    };
+
+    let workspace_name = workspace
+        .name
+        .as_deref()
+        .unwrap_or(&workspace.branch)
+        .to_string();
+
+    let commit_log_text = if commit_log.is_empty() {
+        "(no commits)".to_string()
+    } else {
+        commit_log.join("\n")
+    };
+
+    let file_list_text = if file_list.is_empty() {
+        "(no changes)".to_string()
+    } else {
+        file_list.join("\n")
+    };
+
+    let prompt = format!(
+        r#"Generate a git commit message following Conventional Commits format.
+
+Format: <type>(<scope>): <subject>
+Optional body (after blank line): explain WHY the change was made, ≤72 chars per line.
+
+Rules:
+- type: feat | fix | refactor | style | test | docs | chore
+- scope (optional, choose one if relevant): frontend | backend | auth | db | browser | chat | api
+- subject: Chinese, verb-object phrasing, no trailing period, ≤25 chars
+- body: optional, explains motivation or context
+
+Task name: {workspace_name}
+
+Changed files:
+{file_list_text}
+
+Recent commits:
+{commit_log_text}
+
+Return ONLY the commit message (subject line + optional body). No explanation, no markdown, no code block."#
+    );
+
+    let client = reqwest::Client::new();
+    let body = serde_json::json!({
+        "model": "claude-haiku-4-5-20251001",
+        "max_tokens": 256,
+        "messages": [{"role": "user", "content": prompt}]
+    });
+
+    let resp = client
+        .post("https://api.anthropic.com/v1/messages")
+        .header("x-api-key", &api_key)
+        .header("anthropic-version", "2023-06-01")
+        .header("content-type", "application/json")
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| ApiError::BadRequest(format!("Anthropic request failed: {e}")))?;
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        let text = resp.text().await.unwrap_or_default();
+        return Err(ApiError::BadRequest(format!(
+            "Anthropic API error {status}: {text}"
+        )));
+    }
+
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| ApiError::BadRequest(format!("Failed to parse response: {e}")))?;
+
+    let message = json
+        .pointer("/content/0/text")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+
+    if message.is_empty() {
+        return Err(ApiError::BadRequest(
+            "AI returned empty message".to_string(),
+        ));
+    }
+
+    Ok(ResponseJson(ApiResponse::success(
+        GenerateMergeMessageResponse { message },
+    )))
 }
 
 #[axum::debug_handler]
@@ -421,7 +588,10 @@ pub async fn merge_task_attempt(
 
     let workspace_label = workspace.name.as_deref().unwrap_or(&workspace.branch);
     let vk_id = resolve_vibe_kanban_identifier(&deployment, workspace.id).await;
-    let commit_message = format!("{} (vibe-kanban {})", workspace_label, vk_id);
+    let commit_message = request
+        .commit_message
+        .filter(|m| !m.trim().is_empty())
+        .unwrap_or_else(|| format!("{} (vibe-kanban {})", workspace_label, vk_id));
 
     let merge_commit_id = deployment.git().merge_changes(
         &repo.path,
@@ -2082,6 +2252,7 @@ pub fn router(deployment: &DeploymentImpl) -> Router<DeploymentImpl> {
                 .route("/branch-status", get(get_task_attempt_branch_status))
                 .route("/diff/ws", get(stream_task_attempt_diff_ws))
                 .route("/merge", post(merge_task_attempt))
+                .route("/merge/generate-message", post(generate_merge_message))
                 .route("/push", post(push_task_attempt_branch))
                 .route("/push/force", post(force_push_task_attempt_branch))
                 .route("/rebase", post(rebase_task_attempt))

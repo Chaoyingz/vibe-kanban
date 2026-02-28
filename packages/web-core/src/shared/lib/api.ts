@@ -70,6 +70,8 @@ import {
   QueueStatus,
   PrCommentsResponse,
   MergeTaskAttemptRequest,
+  GenerateMergeMessageRequest,
+  GenerateMergeMessageResponse,
   PushTaskAttemptRequest,
   RepoBranchStatus,
   AbortConflictsRequest,
@@ -482,6 +484,20 @@ export const attemptsApi = {
       }
     );
     return handleApiResponse<void>(response);
+  },
+
+  generateMergeMessage: async (
+    attemptId: string,
+    data: GenerateMergeMessageRequest
+  ): Promise<GenerateMergeMessageResponse> => {
+    const response = await makeRequest(
+      `/api/task-attempts/${attemptId}/merge/generate-message`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }
+    );
+    return handleApiResponse<GenerateMergeMessageResponse>(response);
   },
 
   push: async (

@@ -430,6 +430,15 @@
       "title": "Merge Changes",
       "description": "This will merge your changes into the target branch. Are you sure you want to continue?"
     },
+    "mergeMessage": {
+      "title": "Merge Commit Message",
+      "description": "Enter a commit message for this merge, or let AI generate one for you.",
+      "label": "Commit Message",
+      "placeholder": "feat(scope): describe what was changed",
+      "generate": "AI Generate",
+      "generating": "Generating...",
+      "generateError": "Failed to generate message"
+    },
     "createRepo": {
       "dialog": {
         "title": "Create New Repository",
