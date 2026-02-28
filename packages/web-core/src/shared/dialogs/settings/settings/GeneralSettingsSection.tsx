@@ -693,6 +693,52 @@ export function GeneralSettingsSection() {
         )}
       </SettingsCard>
 
+      {/* AI Merge Message */}
+      <SettingsCard
+        title={t('settings.general.aiMerge.title')}
+        description={t('settings.general.aiMerge.description')}
+      >
+        <SettingsField
+          label={t('settings.general.aiMerge.apiKey.label')}
+          description={t('settings.general.aiMerge.apiKey.helper')}
+        >
+          <SettingsInput
+            value={draft?.ai_merge_api_key ?? ''}
+            onChange={(value) =>
+              updateDraft({ ai_merge_api_key: value || null })
+            }
+            placeholder={t('settings.general.aiMerge.apiKey.placeholder')}
+            type="password"
+          />
+        </SettingsField>
+
+        <SettingsField
+          label={t('settings.general.aiMerge.baseUrl.label')}
+          description={t('settings.general.aiMerge.baseUrl.helper')}
+        >
+          <SettingsInput
+            value={draft?.ai_merge_base_url ?? ''}
+            onChange={(value) =>
+              updateDraft({ ai_merge_base_url: value || null })
+            }
+            placeholder={t('settings.general.aiMerge.baseUrl.placeholder')}
+          />
+        </SettingsField>
+
+        <SettingsField
+          label={t('settings.general.aiMerge.model.label')}
+          description={t('settings.general.aiMerge.model.helper')}
+        >
+          <SettingsInput
+            value={draft?.ai_merge_model ?? ''}
+            onChange={(value) =>
+              updateDraft({ ai_merge_model: value || null })
+            }
+            placeholder={t('settings.general.aiMerge.model.placeholder')}
+          />
+        </SettingsField>
+      </SettingsCard>
+
       {/* Notifications */}
       <SettingsCard
         title={t('settings.general.notifications.title')}

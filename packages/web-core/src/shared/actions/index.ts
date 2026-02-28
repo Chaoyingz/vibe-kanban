@@ -61,6 +61,7 @@ import { ChangeTargetDialog } from '@vibe/ui/components/ChangeTargetDialog';
 import { DeleteWorkspaceDialog } from '@vibe/ui/components/DeleteWorkspaceDialog';
 import { RebaseDialog } from '@/shared/dialogs/command-bar/RebaseDialog';
 import { ResolveConflictsDialog } from '@/shared/dialogs/tasks/ResolveConflictsDialog';
+import { MergeMessageDialog } from '@/shared/dialogs/command-bar/MergeMessageDialog';
 import { RenameWorkspaceDialog } from '@vibe/ui/components/RenameWorkspaceDialog';
 import { ProjectsGuideDialog } from '@vibe/ui/components/ProjectsGuideDialog';
 import { CreatePRDialog } from '@/shared/dialogs/command-bar/CreatePRDialog';
@@ -971,16 +972,16 @@ export const Actions = {
         return;
       }
 
-      const confirmResult = await ConfirmDialog.show({
-        title: 'Merge Branch',
-        message:
-          'Are you sure you want to merge this branch into the target branch?',
-        confirmText: 'Merge',
-        cancelText: 'Cancel',
+      const mergeResult = await MergeMessageDialog.show({
+        attemptId: workspaceId,
+        repoId,
       });
 
-      if (confirmResult === 'confirmed') {
-        await attemptsApi.merge(workspaceId, { repo_id: repoId });
+      if (mergeResult.action === 'confirmed') {
+        await attemptsApi.merge(workspaceId, {
+          repo_id: repoId,
+          commit_message: mergeResult.message ?? null,
+        });
         invalidateWorkspaceQueries(ctx.queryClient, workspaceId);
       }
     },

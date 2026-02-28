@@ -68,6 +68,15 @@ pub struct Config {
     pub relay_enabled: bool,
     #[serde(default)]
     pub relay_host_name: Option<String>,
+    /// API key for AI merge message generation (OpenAI-compatible)
+    #[serde(default)]
+    pub ai_merge_api_key: Option<String>,
+    /// Base URL for AI merge message generation (defaults to DeepSeek API)
+    #[serde(default)]
+    pub ai_merge_base_url: Option<String>,
+    /// Model for AI merge message generation (defaults to deepseek-chat)
+    #[serde(default)]
+    pub ai_merge_model: Option<String>,
 }
 
 impl Config {
@@ -99,6 +108,9 @@ impl Config {
             send_message_shortcut: SendMessageShortcut::default(),
             relay_enabled: true,
             relay_host_name: None,
+            ai_merge_api_key: None,
+            ai_merge_base_url: None,
+            ai_merge_model: None,
         }
     }
 
@@ -155,6 +167,9 @@ impl Default for Config {
             send_message_shortcut: SendMessageShortcut::default(),
             relay_enabled: true,
             relay_host_name: None,
+            ai_merge_api_key: None,
+            ai_merge_base_url: None,
+            ai_merge_model: None,
         }
     }
 }

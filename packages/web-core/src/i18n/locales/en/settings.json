@@ -187,6 +187,25 @@
           "helper": "Custom prompt for the commit reminder. The git status will be appended automatically."
         }
       },
+      "aiMerge": {
+        "title": "AI Merge Message",
+        "description": "Configure the AI API used to generate merge commit messages. Uses OpenAI-compatible API format.",
+        "apiKey": {
+          "label": "API Key",
+          "helper": "API key for your AI provider. Falls back to OPENAI_API_KEY or ANTHROPIC_API_KEY env vars.",
+          "placeholder": "sk-..."
+        },
+        "baseUrl": {
+          "label": "Base URL",
+          "helper": "API base URL. Default: https://api.deepseek.com. Use https://api.openai.com for OpenAI.",
+          "placeholder": "https://api.deepseek.com"
+        },
+        "model": {
+          "label": "Model",
+          "helper": "Model name to use. Default: deepseek-chat.",
+          "placeholder": "deepseek-chat"
+        }
+      },
       "notifications": {
         "title": "Notifications",
         "description": "Control when and how you receive notifications.",

@@ -187,6 +187,25 @@
           "helper": "提交提醒的自定义提示。git 状态将自动追加。"
         }
       },
+      "aiMerge": {
+        "title": "AI 生成 Merge Message",
+        "description": "配置用于生成 merge commit message 的 AI，兼容 OpenAI 格式。",
+        "apiKey": {
+          "label": "API Key",
+          "helper": "AI 服务的 API Key。",
+          "placeholder": "sk-..."
+        },
+        "baseUrl": {
+          "label": "Base URL",
+          "helper": "API 地址。默认 https://api.deepseek.com，OpenAI 填 https://api.openai.com。",
+          "placeholder": "https://api.deepseek.com"
+        },
+        "model": {
+          "label": "Model",
+          "helper": "模型名称。默认 deepseek-chat。",
+          "placeholder": "deepseek-chat"
+        }
+      },
       "notifications": {
         "title": "通知",
         "description": "控制何时以及如何接收通知。",

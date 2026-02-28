@@ -401,8 +401,23 @@ pub async fn generate_merge_message(
         .await?
         .ok_or(RepoError::NotFound)?;
 
-    let api_key = std::env::var("ANTHROPIC_API_KEY")
-        .map_err(|_| ApiError::BadRequest("ANTHROPIC_API_KEY not set".to_string()))?;
+    let config = deployment.config().read().await;
+    let api_key = config
+        .ai_merge_api_key
+        .clone()
+        .filter(|k| !k.trim().is_empty())
+        .ok_or_else(|| ApiError::BadRequest("未配置 AI API Key，请在设置中填写".to_string()))?;
+    let base_url = config
+        .ai_merge_base_url
+        .clone()
+        .filter(|u| !u.trim().is_empty())
+        .unwrap_or_else(|| "https://api.deepseek.com".to_string());
+    let model = config
+        .ai_merge_model
+        .clone()
+        .filter(|m| !m.trim().is_empty())
+        .unwrap_or_else(|| "deepseek-chat".to_string());
+    drop(config);
 
     let container_ref = deployment
         .container()
@@ -494,26 +509,25 @@ Return ONLY the commit message (subject line + optional body). No explanation, n
 
     let client = reqwest::Client::new();
     let body = serde_json::json!({
-        "model": "claude-haiku-4-5-20251001",
+        "model": model,
         "max_tokens": 256,
         "messages": [{"role": "user", "content": prompt}]
     });
 
     let resp = client
-        .post("https://api.anthropic.com/v1/messages")
-        .header("x-api-key", &api_key)
-        .header("anthropic-version", "2023-06-01")
+        .post(format!("{base_url}/v1/chat/completions"))
+        .header("Authorization", format!("Bearer {api_key}"))
         .header("content-type", "application/json")
         .json(&body)
         .send()
         .await
-        .map_err(|e| ApiError::BadRequest(format!("Anthropic request failed: {e}")))?;
+        .map_err(|e| ApiError::BadRequest(format!("AI request failed: {e}")))?;
 
     if !resp.status().is_success() {
         let status = resp.status();
         let text = resp.text().await.unwrap_or_default();
         return Err(ApiError::BadRequest(format!(
-            "Anthropic API error {status}: {text}"
+            "AI API error {status}: {text}"
         )));
     }
 
@@ -523,7 +537,7 @@ Return ONLY the commit message (subject line + optional body). No explanation, n
         .map_err(|e| ApiError::BadRequest(format!("Failed to parse response: {e}")))?;
 
     let message = json
-        .pointer("/content/0/text")
+        .pointer("/choices/0/message/content")
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .trim()
